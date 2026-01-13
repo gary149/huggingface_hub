@@ -9653,6 +9653,7 @@ class HfApi:
         participating: Optional[bool] = None,
         repo: Optional[str] = None,
         repo_type: Optional[str] = None,
+        limit: Optional[int] = None,
         token: Union[bool, str, None] = None,
     ) -> Iterable[Notification]:
         """List notifications for the current user.
@@ -9677,6 +9678,9 @@ class HfApi:
                 Filter notifications by repository name (e.g., "username/repo-name").
             repo_type (`str`, *optional*):
                 Filter notifications by repository type. Can be "model", "dataset", or "space".
+            limit (`int`, *optional*):
+                The limit on the number of notifications fetched. Leaving this option
+                to `None` fetches all notifications.
             token (`bool` or `str`, *optional*):
                 A valid user access token (string). Defaults to the locally saved token, which is the recommended
                 method for authentication (see https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
@@ -9719,8 +9723,13 @@ class HfApi:
             params["repo"] = repo
         if repo_type is not None:
             params["repoType"] = repo_type
+        if limit is not None:
+            params["limit"] = limit
 
-        for item in paginate(path, params=params, headers=headers):
+        items = paginate(path, params=params, headers=headers)
+        if limit is not None:
+            items = islice(items, limit)
+        for item in items:
             notification = Notification(
                 id=item["id"],
                 is_read=item.get("isRead", False),

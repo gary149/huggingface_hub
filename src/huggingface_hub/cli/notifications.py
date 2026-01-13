@@ -40,6 +40,7 @@ from typing import Annotated, Optional
 
 import typer
 
+from huggingface_hub.hf_api import Notification
 from huggingface_hub.utils import ANSI
 
 from ._cli_utils import (
@@ -53,7 +54,7 @@ from ._cli_utils import (
 notifications_cli = typer_factory(help="Manage notifications on the Hub.")
 
 
-def notification_to_dict(notification) -> dict[str, object]:
+def notification_to_dict(notification: Notification) -> dict[str, object]:
     """Convert notification dataclass to json-serializable dict."""
     return {
         k: v.isoformat() if isinstance(v, datetime.datetime) else v
@@ -89,20 +90,17 @@ def notifications_ls(
         Optional[str],
         typer.Option(help="Filter by repository type (model, dataset, or space)."),
     ] = None,
-    limit: LimitOpt = 20,
+    limit: LimitOpt = 10,
     token: TokenOpt = None,
 ) -> None:
     """List your notifications."""
     api = get_hf_api(token=token)
-    count = 0
-    results = []
-    for notification in api.list_notifications(
-        all=all, read=read, participating=participating, repo=repo, repo_type=repo_type, token=token
-    ):
-        results.append(notification_to_dict(notification))
-        count += 1
-        if count >= limit:
-            break
+    results = [
+        notification_to_dict(notification)
+        for notification in api.list_notifications(
+            all=all, read=read, participating=participating, repo=repo, repo_type=repo_type, limit=limit
+        )
+    ]
     print(json.dumps(results, indent=2))
 
 
@@ -113,7 +111,7 @@ def notifications_read(
 ) -> None:
     """Mark a notification as read."""
     api = get_hf_api(token=token)
-    api.mark_notification_as_read(notification_id, token=token)
+    api.mark_notification_as_read(notification_id)
     print(f"Notification {ANSI.bold(notification_id)} marked as read.")
 
 
@@ -124,7 +122,7 @@ def notifications_unread(
 ) -> None:
     """Mark a notification as unread."""
     api = get_hf_api(token=token)
-    api.mark_notification_as_unread(notification_id, token=token)
+    api.mark_notification_as_unread(notification_id)
     print(f"Notification {ANSI.bold(notification_id)} marked as unread.")
 
 
@@ -135,7 +133,7 @@ def notifications_done(
 ) -> None:
     """Mark a notification as done (removes it from the notification center)."""
     api = get_hf_api(token=token)
-    api.mark_notification_as_done(notification_id, token=token)
+    api.mark_notification_as_done(notification_id)
     print(f"Notification {ANSI.bold(notification_id)} marked as done.")
 
 
@@ -145,5 +143,5 @@ def notifications_read_all(
 ) -> None:
     """Mark all notifications as read."""
     api = get_hf_api(token=token)
-    api.mark_all_notifications_as_read(token=token)
+    api.mark_all_notifications_as_read()
     print("All notifications marked as read.")
