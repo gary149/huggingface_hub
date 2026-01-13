@@ -535,6 +535,55 @@ class WebhookInfo:
     disabled: bool
 
 
+NotificationType_T = Literal["discussion", "pull-request", "mention", "community"]
+
+
+@dataclass
+class Notification:
+    """Data structure containing information about a Hub notification.
+
+    Attributes:
+        id (`str`):
+            The ID of the notification.
+        is_read (`bool`):
+            Whether the notification has been read.
+        type (`str`):
+            The type of notification (e.g., "discussion", "pull-request", "mention", "community").
+        created_at (`datetime`):
+            When the notification was created.
+        repo (`dict`):
+            Information about the repo related to this notification. Contains keys like "name", "type".
+        discussion_num (`int`, *optional*):
+            The discussion/PR number if this notification is related to a discussion or pull request.
+        discussion_title (`str`, *optional*):
+            The title of the discussion/PR if applicable.
+        discussion_author (`str`, *optional*):
+            The author of the discussion/PR if applicable.
+        comment_id (`str`, *optional*):
+            The comment ID if this notification is related to a specific comment.
+        comment_author (`str`, *optional*):
+            The author of the comment if applicable.
+        comment_content (`str`, *optional*):
+            A snippet of the comment content if applicable.
+    """
+
+    id: str
+    is_read: bool
+    type: str
+    created_at: datetime
+    repo: dict
+
+    # Optional fields related to discussions/PRs
+    discussion_num: Optional[int] = None
+    discussion_title: Optional[str] = None
+    discussion_author: Optional[str] = None
+
+    # Optional fields related to comments
+    comment_id: Optional[str] = None
+    comment_author: Optional[str] = None
+    comment_content: Optional[str] = None
+
+
 class RepoUrl(str):
     """Subclass of `str` describing a repo URL on the Hub.
 
@@ -9591,6 +9640,259 @@ class HfApi:
         )
         hf_raise_for_status(response)
 
+    #################
+    # Notifications #
+    #################
+
+    @validate_hf_hub_args
+    def list_notifications(
+        self,
+        *,
+        all: bool = False,
+        read: Optional[bool] = None,
+        participating: Optional[bool] = None,
+        repo: Optional[str] = None,
+        repo_type: Optional[str] = None,
+        token: Union[bool, str, None] = None,
+    ) -> Iterable[Notification]:
+        """List notifications for the current user.
+
+        <Tip warning={true}>
+
+        This API is experimental and may change in the future.
+
+        </Tip>
+
+        Args:
+            all (`bool`, *optional*):
+                If True, return all notifications including those marked as done.
+                Defaults to False (only return notifications not marked as done).
+            read (`bool`, *optional*):
+                If True, only return read notifications. If False, only return unread notifications.
+                If None (default), return all notifications regardless of read status.
+            participating (`bool`, *optional*):
+                If True, only return notifications from discussions/PRs you are participating in.
+                Defaults to None.
+            repo (`str`, *optional*):
+                Filter notifications by repository name (e.g., "username/repo-name").
+            repo_type (`str`, *optional*):
+                Filter notifications by repository type. Can be "model", "dataset", or "space".
+            token (`bool` or `str`, *optional*):
+                A valid user access token (string). Defaults to the locally saved token, which is the recommended
+                method for authentication (see https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
+                To disable authentication, pass `False`.
+
+        Returns:
+            `Iterable[Notification]`:
+                An iterable of [`Notification`] objects.
+
+        Raises:
+            [`~utils.HfHubHTTPError`]:
+                If the Hub API returned an error.
+
+        Example:
+            ```python
+            >>> from huggingface_hub import HfApi
+            >>> api = HfApi()
+
+            # List all unread notifications
+            >>> notifications = list(api.list_notifications())
+
+            # List only read notifications
+            >>> notifications = list(api.list_notifications(read=True))
+
+            # List notifications for a specific repo
+            >>> notifications = list(api.list_notifications(repo="username/my-model"))
+            ```
+        """
+        path = f"{self.endpoint}/api/notifications"
+        headers = self._build_hf_headers(token=token)
+        params: dict[str, Any] = {}
+
+        if all:
+            params["all"] = "true"
+        if read is not None:
+            params["isRead"] = "true" if read else "false"
+        if participating is not None:
+            params["participating"] = "true" if participating else "false"
+        if repo is not None:
+            params["repo"] = repo
+        if repo_type is not None:
+            params["repoType"] = repo_type
+
+        for item in paginate(path, params=params, headers=headers):
+            notification = Notification(
+                id=item["id"],
+                is_read=item.get("isRead", False),
+                type=item.get("type", "unknown"),
+                created_at=parse_datetime(item["createdAt"]),
+                repo=item.get("repo", {}),
+                discussion_num=item.get("discussion", {}).get("num") if item.get("discussion") else None,
+                discussion_title=item.get("discussion", {}).get("title") if item.get("discussion") else None,
+                discussion_author=item.get("discussion", {}).get("author") if item.get("discussion") else None,
+                comment_id=item.get("comment", {}).get("id") if item.get("comment") else None,
+                comment_author=item.get("comment", {}).get("author") if item.get("comment") else None,
+                comment_content=item.get("comment", {}).get("content") if item.get("comment") else None,
+            )
+            yield notification
+
+    @validate_hf_hub_args
+    def mark_notification_as_read(
+        self,
+        notification_id: str,
+        *,
+        token: Union[bool, str, None] = None,
+    ) -> None:
+        """Mark a notification as read.
+
+        <Tip warning={true}>
+
+        This API is experimental and may change in the future.
+
+        </Tip>
+
+        Args:
+            notification_id (`str`):
+                The ID of the notification to mark as read.
+            token (`bool` or `str`, *optional*):
+                A valid user access token (string). Defaults to the locally saved token, which is the recommended
+                method for authentication (see https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
+                To disable authentication, pass `False`.
+
+        Raises:
+            [`~utils.HfHubHTTPError`]:
+                If the Hub API returned an error.
+
+        Example:
+            ```python
+            >>> from huggingface_hub import HfApi
+            >>> api = HfApi()
+            >>> api.mark_notification_as_read("notification_id_123")
+            ```
+        """
+        response = get_session().put(
+            f"{self.endpoint}/api/notifications/{notification_id}/read",
+            headers=self._build_hf_headers(token=token),
+        )
+        hf_raise_for_status(response)
+
+    @validate_hf_hub_args
+    def mark_notification_as_unread(
+        self,
+        notification_id: str,
+        *,
+        token: Union[bool, str, None] = None,
+    ) -> None:
+        """Mark a notification as unread.
+
+        <Tip warning={true}>
+
+        This API is experimental and may change in the future.
+
+        </Tip>
+
+        Args:
+            notification_id (`str`):
+                The ID of the notification to mark as unread.
+            token (`bool` or `str`, *optional*):
+                A valid user access token (string). Defaults to the locally saved token, which is the recommended
+                method for authentication (see https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
+                To disable authentication, pass `False`.
+
+        Raises:
+            [`~utils.HfHubHTTPError`]:
+                If the Hub API returned an error.
+
+        Example:
+            ```python
+            >>> from huggingface_hub import HfApi
+            >>> api = HfApi()
+            >>> api.mark_notification_as_unread("notification_id_123")
+            ```
+        """
+        response = get_session().put(
+            f"{self.endpoint}/api/notifications/{notification_id}/unread",
+            headers=self._build_hf_headers(token=token),
+        )
+        hf_raise_for_status(response)
+
+    @validate_hf_hub_args
+    def mark_notification_as_done(
+        self,
+        notification_id: str,
+        *,
+        token: Union[bool, str, None] = None,
+    ) -> None:
+        """Mark a notification as done (removes it from the notification center).
+
+        <Tip warning={true}>
+
+        This API is experimental and may change in the future.
+
+        </Tip>
+
+        Args:
+            notification_id (`str`):
+                The ID of the notification to mark as done.
+            token (`bool` or `str`, *optional*):
+                A valid user access token (string). Defaults to the locally saved token, which is the recommended
+                method for authentication (see https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
+                To disable authentication, pass `False`.
+
+        Raises:
+            [`~utils.HfHubHTTPError`]:
+                If the Hub API returned an error.
+
+        Example:
+            ```python
+            >>> from huggingface_hub import HfApi
+            >>> api = HfApi()
+            >>> api.mark_notification_as_done("notification_id_123")
+            ```
+        """
+        response = get_session().delete(
+            f"{self.endpoint}/api/notifications/{notification_id}",
+            headers=self._build_hf_headers(token=token),
+        )
+        hf_raise_for_status(response)
+
+    @validate_hf_hub_args
+    def mark_all_notifications_as_read(
+        self,
+        *,
+        token: Union[bool, str, None] = None,
+    ) -> None:
+        """Mark all notifications as read.
+
+        <Tip warning={true}>
+
+        This API is experimental and may change in the future.
+
+        </Tip>
+
+        Args:
+            token (`bool` or `str`, *optional*):
+                A valid user access token (string). Defaults to the locally saved token, which is the recommended
+                method for authentication (see https://huggingface.co/docs/huggingface_hub/quick-start#authentication).
+                To disable authentication, pass `False`.
+
+        Raises:
+            [`~utils.HfHubHTTPError`]:
+                If the Hub API returned an error.
+
+        Example:
+            ```python
+            >>> from huggingface_hub import HfApi
+            >>> api = HfApi()
+            >>> api.mark_all_notifications_as_read()
+            ```
+        """
+        response = get_session().put(
+            f"{self.endpoint}/api/notifications/read-all",
+            headers=self._build_hf_headers(token=token),
+        )
+        hf_raise_for_status(response)
+
     #############
     # Internals #
     #############
@@ -11403,3 +11705,10 @@ delete_scheduled_job = api.delete_scheduled_job
 suspend_scheduled_job = api.suspend_scheduled_job
 resume_scheduled_job = api.resume_scheduled_job
 create_scheduled_uv_job = api.create_scheduled_uv_job
+
+# Notifications API
+list_notifications = api.list_notifications
+mark_notification_as_read = api.mark_notification_as_read
+mark_notification_as_unread = api.mark_notification_as_unread
+mark_notification_as_done = api.mark_notification_as_done
+mark_all_notifications_as_read = api.mark_all_notifications_as_read

@@ -165,6 +165,7 @@ _SUBMOD_ATTRS = {
         "GitRefs",
         "HfApi",
         "ModelInfo",
+        "Notification",
         "Organization",
         "RepoFile",
         "RepoFolder",
@@ -244,6 +245,7 @@ _SUBMOD_ATTRS = {
         "list_lfs_files",
         "list_liked_repos",
         "list_models",
+        "list_notifications",
         "list_organization_followers",
         "list_organization_members",
         "list_papers",
@@ -258,6 +260,10 @@ _SUBMOD_ATTRS = {
         "list_user_followers",
         "list_user_following",
         "list_webhooks",
+        "mark_all_notifications_as_read",
+        "mark_notification_as_done",
+        "mark_notification_as_read",
+        "mark_notification_as_unread",
         "merge_pull_request",
         "model_info",
         "move_repo",
@@ -714,6 +720,7 @@ __all__ = [
     "ModelCardData",
     "ModelHubMixin",
     "ModelInfo",
+    "Notification",
     "OAuthInfo",
     "OAuthOrgInfo",
     "OAuthUserInfo",
@@ -928,6 +935,7 @@ __all__ = [
     "list_lfs_files",
     "list_liked_repos",
     "list_models",
+    "list_notifications",
     "list_organization_followers",
     "list_organization_members",
     "list_papers",
@@ -947,6 +955,10 @@ __all__ = [
     "logging",
     "login",
     "logout",
+    "mark_all_notifications_as_read",
+    "mark_notification_as_done",
+    "mark_notification_as_read",
+    "mark_notification_as_unread",
     "merge_pull_request",
     "metadata_eval_result",
     "metadata_load",
@@ -1217,6 +1229,7 @@ if TYPE_CHECKING:  # pragma: no cover
         GitRefs,  # noqa: F401
         HfApi,  # noqa: F401
         ModelInfo,  # noqa: F401
+        Notification,  # noqa: F401
         Organization,  # noqa: F401
         RepoFile,  # noqa: F401
         RepoFolder,  # noqa: F401
@@ -1296,6 +1309,7 @@ if TYPE_CHECKING:  # pragma: no cover
         list_lfs_files,  # noqa: F401
         list_liked_repos,  # noqa: F401
         list_models,  # noqa: F401
+        list_notifications,  # noqa: F401
         list_organization_followers,  # noqa: F401
         list_organization_members,  # noqa: F401
         list_papers,  # noqa: F401
@@ -1310,6 +1324,10 @@ if TYPE_CHECKING:  # pragma: no cover
         list_user_followers,  # noqa: F401
         list_user_following,  # noqa: F401
         list_webhooks,  # noqa: F401
+        mark_all_notifications_as_read,  # noqa: F401
+        mark_notification_as_done,  # noqa: F401
+        mark_notification_as_read,  # noqa: F401
+        mark_notification_as_unread,  # noqa: F401
         merge_pull_request,  # noqa: F401
         model_info,  # noqa: F401
         move_repo,  # noqa: F401
